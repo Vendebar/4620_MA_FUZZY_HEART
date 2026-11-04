@@ -1,0 +1,100 @@
+PROGRESS REPORT - ACIT4620 Mandatory Assignment: Fuzzy Heart Disease Diagnosis
+================================================================================
+Date:    2026-11-04
+Author:  Seher Mehlen 
+
+
+1. STARTING POINT
+-----------------
+- main.ipynb holds the lab example (fuzzy sets, membership functions,
+  LinguisticVariable and a Mamdani thermostat). Added by Alex.
+
+2. CHANGES I MADE 
+-------------------------------
+
+2.1 data_preparation.ipynb - Added into the repository
+   
+2.2 data_preparation.ipynb - data preparation pipeline
+    The original loading cell (UCI Heart Disease, id=45, via ucimlrepo) was kept.
+    The second cell repeated the same loading and printed the full list of UCI
+    datasets, so it was replaced with these steps:
+
+    a) Missing values
+       Found: only "ca" (4 rows) and "thal" (2 rows) have missing values.
+       Change: Dropped the 6 affected rows (303 -> 297 patients).
+       Reason: Only 2% of the data is affected, so dropping is simpler and
+               more transparent than imputation.
+
+    b) Binary target
+       Change: Added the column disease = 1 if num > 0, else 0.
+       Reason: "num" runs from 0 to 4 (severity). Most published work on this
+               dataset treats it as disease / no disease. The two classes are
+               nearly balanced (160 healthy / 137 diseased after cleaning).
+
+    c) Choosing the fuzzy inputs
+       Change: Chose the continuous variables age, trestbps, chol, thalach and
+               oldpeak. Added summary statistics, per-class medians and
+               per-class histograms for each.
+       Reason: Fuzzy sets suit continuous measurements that doctors describe
+               in words ("high cholesterol", "low max heart rate"). The
+               statistics show where to place the membership functions.
+
+    d) Train/test split and export
+       Change: Made an 80/20 split that keeps the class ratio, with a fixed
+               seed (42), and added a "split" column. Saved the result to
+               data/heart_clean.csv.
+               Train: 238 rows (128 healthy / 110 diseased)
+               Test:   59 rows (32 healthy / 27 diseased)
+       Reason: With the fixed seed, every group member gets the same split.
+               Membership functions and rules are tuned on train, and the
+               final score comes from test.
+
+2.3 requirements.txt
+    Change: Added pandas and ucimlrepo.
+    Reason: data_preparation.ipynb needs both of them.
+
+2.4 Verification
+    The full data_preparation.ipynb was run from top to bottom without errors.
+
+
+3. KEY FINDINGS FROM THE DATA
+-----------------------------
+Median per class (after cleaning):
+
+    feature     healthy   diseased   meaning
+    thalach      161       142       lower max heart rate -> higher risk
+    oldpeak      0.2       1.4       larger ST depression -> higher risk
+    age          52        58        older -> higher risk
+    chol         235.5     253       slightly higher in diseased patients
+    trestbps     130       130       no difference between the classes
+
+- thalach and oldpeak separate the two classes best.
+- trestbps does not separate the classes and is a candidate to leave out.
+
+
+4. PLANNED NEXT STEPS 
+---------------------
+Build the fuzzy diagnosis system in main.ipynb, using the lab's
+LinguisticVariable / Mamdani code as a template:
+
+1. Load data/heart_clean.csv and use the "split" column for train/test.
+2. Inputs (linguistic variables): thalach, oldpeak, age and chol, each with
+   low / medium / high fuzzy sets. Place the set boundaries using the
+   statistics and medians above.
+3. Output: a "risk" variable on 0-100 with low / medium / high sets.
+4. Rules: write IF-THEN rules from the data and from medical intuition, for
+   example:
+     IF oldpeak is high AND thalach is low THEN risk is high
+     IF oldpeak is low AND thalach is high THEN risk is low
+5. Classification: diagnose disease when risk > 50 (the threshold can be
+   tuned on train).
+6. Evaluation: report accuracy, sensitivity, specificity and the confusion
+   matrix on the test set.
+7. Optional: tune the membership function parameters on the train set, as in
+   section 6 of the lab example, and compare against the hand-tuned version.
+
+Open items
+- Decide with the group whether to keep trestbps.
+- Decide whether to also use categorical features (cp, exang) as crisp
+  inputs in the rules.
+
