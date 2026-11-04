@@ -4,6 +4,7 @@ Mandatory Assignment for ACIT4620 with fuzzy algoritms for heart disease diagnos
 ## Authors
 
 - Alex Fathman || Vendebar
+- Hanna Palishchuk || aerlis39
 
 ## Installation / How to Run
 
