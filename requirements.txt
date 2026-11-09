@@ -3,3 +3,4 @@ ipykernel
 matplotlib
 pandas
 ucimlrepo
+scikit-learn
