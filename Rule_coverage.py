@@ -92,8 +92,7 @@ age_space = np.linspace(0, 100, 401)
 #Copy/paste this into main when we have the categories we want
 AGE_YOUNG_SHAPE = [20, 20, 40, 45]
 AGE_MIDDLE_SHAPE = [40, 45, 60, 65]
-AGE_OLD_SHAPE = [60, 65, 80, 85]
-AGE_VERYOLD_SHAPE = [80, 85]
+AGE_OLD_SHAPE = [60, 65]
 
 BP_NORMAL_SHAPE = [80, 80, 120, 140]
 BP_HIGH_SHAPE = [120, 140, 180, 200]
@@ -117,8 +116,7 @@ age_space = np.linspace(0, 100, 401)
 age = LinguisticVariable("age", "Years", age_space, {
     "young":   lambda t: trapezoidal_mf(t, AGE_YOUNG_SHAPE),
     "middle":  lambda t: trapezoidal_mf(t, AGE_MIDDLE_SHAPE),
-    "old":     lambda t: trapezoidal_mf(t, AGE_OLD_SHAPE),
-    "veryold": lambda t: right_shoulder_trapezoidal_mf(t, AGE_VERYOLD_SHAPE)
+    "old":     lambda t: right_shoulder_trapezoidal_mf(t, AGE_OLD_SHAPE),
 })
 
 #Blood Pressure Fuzzy Sets (trestbps)
@@ -159,11 +157,11 @@ serum_cholesterol = LinguisticVariable("serum_cholesterol", "mg/dl", sc_space, {
 
 #combine bp + sc, and combine hr + op?
 VARS = {
-    #"age":      age,
+    "age":      age,
     "trestbps": blood_pressure,
     "chol":     serum_cholesterol,
-    #"thalach":  heart_rate,
-    #"oldpeak":  old_peak,
+    "thalach":  heart_rate,
+    "oldpeak":  old_peak,
 }
 
 # take the set names from your own definitions so they always match
