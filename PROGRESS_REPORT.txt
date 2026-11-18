@@ -1,507 +1,190 @@
-PROGRESS REPORT - ACIT4620 Mandatory Assignment: Fuzzy Heart Disease Diagnosis
+PROGRESS REPORT - ACIT4620: Heart Disease Risk with Fuzzy Logic
 ================================================================================
-Date:    2026-11-04
-Author:  Seher Mehlen 
+Last updated: 2026-11-18
 
 
-1. STARTING POINT
------------------
-- main.ipynb holds the lab example (fuzzy sets, membership functions,
-  LinguisticVariable and a Mamdani thermostat). Added by Alex.
+1. GOAL
+-------
+We built a Mamdani fuzzy system that estimates a patient's risk of coronary
+heart disease from an exercise test. As promised in our project proposal, the
+system uses medical knowledge only:
+- the fuzzy sets come from clinical guidelines,
+- the rules come from a well-known clinical score and a medical doctor's
+  advice,
+- the data is only used to check how well the system works.
 
-2. CHANGES I MADE 
--------------------------------
-
-2.1 data_preparation.ipynb - Added into the repository
-   
-2.2 data_preparation.ipynb - data preparation pipeline
-    The original loading cell (UCI Heart Disease, id=45, via ucimlrepo) was kept.
-    The second cell repeated the same loading and printed the full list of UCI
-    datasets, so it was replaced with these steps:
-
-    a) Missing values
-       Found: only "ca" (4 rows) and "thal" (2 rows) have missing values.
-       Change: Dropped the 6 affected rows (303 -> 297 patients).
-       Reason: Only 2% of the data is affected, so dropping is simpler and
-               more transparent than imputation.
-
-    b) Binary target
-       Change: Added the column disease = 1 if num > 0, else 0.
-       Reason: "num" runs from 0 to 4 (severity). Most published work on this
-               dataset treats it as disease / no disease. The two classes are
-               nearly balanced (160 healthy / 137 diseased after cleaning).
-
-    c) Choosing the fuzzy inputs
-       Change: Chose the continuous variables age, trestbps, chol, thalach and
-               oldpeak. Added summary statistics, per-class medians and
-               per-class histograms for each.
-       Reason: Fuzzy sets suit continuous measurements that doctors describe
-               in words ("high cholesterol", "low max heart rate"). The
-               statistics show where to place the membership functions.
-
-    d) Train/test split and export
-       Change: Made an 80/20 split that keeps the class ratio, with a fixed
-               seed (42), and added a "split" column. Saved the result to
-               data/heart_clean.csv.
-               Train: 238 rows (128 healthy / 110 diseased)
-               Test:   59 rows (32 healthy / 27 diseased)
-       Reason: With the fixed seed, every group member gets the same split.
-               Membership functions and rules are tuned on train, and the
-               final score comes from test.
-
-2.3 requirements.txt
-    Change: Added pandas and ucimlrepo.
-    Reason: data_preparation.ipynb needs both of them.
-
-2.4 Verification
-    The full data_preparation.ipynb was run from top to bottom without errors.
+Main notebook: final_system.ipynb. All references: references.txt.
 
 
-3. KEY FINDINGS FROM THE DATA
+2. DATA (data_preparation.ipynb)
+--------------------------------
+- UCI Heart Disease, Cleveland: 303 patients. We dropped 6 patients with
+  missing values (297 left).
+- Target: disease = 1 if num > 0 (137 ill, 160 healthy).
+- A fixed 80/20 train/test split (seed 42), so everyone works with the same
+  patients. The final system learns nothing from the data, so we score it on
+  all 297 patients. The split is used by the data-driven study and for
+  comparisons.
+
+
+3. HOW WE GOT HERE
+------------------
+a) Data-driven study (rule_proposal.ipynb)
+   We first placed the fuzzy sets at percentiles of the training data and
+   kept the rules that helped on the training data. This first attempt had
+   12 rules (not the final system) and reached, on the 59 test patients,
+   accuracy 0.73 with sensitivity 0.85.
+
+b) Back to the proposal
+   The proposal promises a system built from medical knowledge, not from the
+   data. We therefore rebuilt the system with guideline thresholds and kept
+   the data-driven study as background.
+
+c) Doctor meeting
+   We went through the inputs and rules with a medical doctor. The doctor
+   advised us to build the rules on the Duke Treadmill Score, to use a sharp
+   85 % heart rate target, to use the ST slope, and to add cholesterol and
+   blood pressure as risk raisers. Chest pain type and sex are left out,
+   because the Duke score already covers them.
+
+
+4. THE FINAL SYSTEM (final_system.ipynb)
+----------------------------------------
+4.1 Inputs
+    dts       Duke Treadmill Score = 7 - 5 x oldpeak - 4 x exang.
+              The data has no exercise time, so we use 7 minutes for everyone.
+              Sets: low risk (>= +5), moderate, high risk (<= -11).
+    hr_pct    thalach / (220 - age): share of the age-predicted maximum heart
+              rate the patient reached. Adequate if >= 85 %.
+    slope     ST slope during exercise: up / flat / down.
+    chol      Cholesterol: desirable < 200, borderline 200-239,
+              high >= 240 mg/dl (NCEP ATP III).
+    trestbps  Resting blood pressure: normal < 120, elevated 120-129,
+              stage 1 130-139, stage 2 >= 140 mm Hg (ACC/AHA 2017).
+
+    Fuzzy boundaries: a patient exactly at a threshold belongs 50 % to each
+    side, and the membership changes smoothly around it.
+    - dts +-1 point: the exercise time is assumed, so the score is approximate.
+    - chol +-20 mg/dl: a single cholesterol test may be off by about 9 %
+      (NCEP).
+    - trestbps +-5 mm Hg: the accuracy limit for a validated blood pressure
+      device (ISO 81060-2).
+    - hr_pct has a sharp cut at 85 %, as the doctor advised.
+
+4.2 Rules
+     1  dts low                                        -> low
+     2  dts high                                       -> high
+     3  dts moderate, slope flat, hr_pct adequate      -> moderate
+     4  dts moderate, slope flat, hr_pct inadequate    -> high
+     5  dts moderate, slope down                       -> high
+     6  dts moderate, slope up, hr_pct adequate        -> low
+     7  dts moderate, slope up, hr_pct inadequate      -> moderate
+     8  dts low AND chol high                          -> moderate
+     9  dts low AND trestbps stage 2                   -> moderate
+    10  dts moderate AND chol high AND trestbps stage 2 -> high
+
+    In short: the Duke score settles the clear cases. In the uncertain middle
+    group, the heart rate and the ST slope decide. Cholesterol and blood
+    pressure move a patient one level up.
+
+4.3 Output
+    Risk from 0 to 100 in three classes: low (< 25), moderate (25-75) and
+    high (> 75). As in the Duke score, moderate means "more tests needed".
+
+4.4 Settings
+    - Defuzzification: centroid. It is the standard Mamdani method and we
+      chose it before looking at the results. Bisector gives almost the same
+      result. MOM decides for more patients but misses more ill ones.
+    - Age is not a separate input: it is already part of hr_pct.
+
+
+5. RESULTS (all 297 patients)
 -----------------------------
-Median per class (after cleaning):
+    class       patients   ill
+    low            60      22 %
+    moderate      151      36 %
+    high           86      81 %
 
-    feature     healthy   diseased   meaning
-    thalach      161       142       lower max heart rate -> higher risk
-    oldpeak      0.2       1.4       larger ST depression -> higher risk
-    age          52        58        older -> higher risk
-    chol         235.5     253       slightly higher in diseased patients
-    trestbps     130       130       no difference between the classes
-
-- thalach and oldpeak separate the two classes best.
-- trestbps does not separate the classes and is a candidate to leave out.
-
-
-================================================================================
-Date:    2026-11-05
-Author:  Seher Mehlen
-
-
-4. CHANGES I MADE - FUZZY SYSTEM IN main.ipynb
-----------------------------------------------
-I kept the lab example (sections 1-6) unchanged and added a new section
-"7. Heart disease diagnosis" at the end of main.ipynb. It reuses the lab's
-trapezoid / triangle, LinguisticVariable, Rule and MamdaniSystem code.
-
-4.1 Step 1 - Loading the data
-    Change: Loaded data/heart_clean.csv and split it into train (238) and
-            test (59) with the "split" column. Printed the 5th, 25th, 50th,
-            75th and 95th percentiles of the four inputs on the train set.
-    Reason: Membership functions and rules are designed only on the train
-            set, so the test score shows how the system does on unseen
-            patients. The percentiles decide where the fuzzy sets go.
-
-4.2 Step 2 - Input variables
-    Change: Defined thalach, oldpeak, age and chol as linguistic variables,
-            each with low / medium / high sets:
-              low    = left shoulder, fully true below the 25th percentile
-              medium = triangle with its peak at the median
-              high   = right shoulder, fully true above the 75th percentile
-            Peaks used (train set):
-              input      low     medium   high
-              thalach    136.2   152.0    166.0   bpm
-              oldpeak      0.0     0.8      1.6   mm
-              age         47.2    56.0     61.0   years
-              chol       212.0   243.0    277.8   mg/dl
-            The peaks are kept in one dictionary (INPUT_PEAKS), and I plotted
-            the membership functions on top of the per-class histograms.
-    Reason: Placing the sets at the percentiles bases the boundaries on the
-            data instead of guessing. The three degrees always add up to 1,
-            so every value belongs to at least one set. Keeping the peaks in
-            one place makes it easy to tune them later, as in section 6 of
-            the lab.
-    Observations:
-    - A low thalach is the risky case, while for the other inputs the high
-      set is the risky one.
-    - At least a quarter of the patients have oldpeak = 0, so the low set of
-      oldpeak is fully true at 0.
-    - chol overlaps almost completely between the classes, so it is a weak
-      input.
-
-4.3 Step 3 - Output and rules
-    Change: Added the output "risk" on 0-100 with low (peak 0), medium
-            (peak 50) and high (peak 100), and 12 rules in
-            build_heart_system().
-
-    Core rules - oldpeak x thalach (9 rules). Each set gets a score:
-    oldpeak low/medium/high = 0/1/2, thalach high/medium/low = 0/1/2.
-    A total of 0-1 gives risk low, 2 gives medium and 3-4 gives high:
-
-        oldpeak \ thalach   high     medium   low
-        low                 low      low      medium
-        medium              low      medium   high
-        high                medium   high     high
-
-    Reason: oldpeak and thalach separate the classes best. thalach is scored
-            in reverse because a low max heart rate is the risky case. Since
-            every value belongs to at least one set, every patient fires at
-            least one of these 9 rules, so the centroid never divides by zero.
-
-    Supporting rules - age and chol (3 rules):
-    - IF age is high THEN risk is medium (older patients carry at least a
-      medium risk)
-    - IF age is low THEN risk is low (younger patients carry a lower risk)
-    - IF chol is high AND age is high THEN risk is high (cholesterol alone is
-      a weak signal, but together with a high age it raises the risk)
-    Reason: age and chol separate the classes less clearly, so they only
-            nudge the result.
-
-    Also added explain_patient(), which prints the inputs, the rules that
-    fire and the final risk for one patient.
-
-4.4 Verification
-    The whole notebook runs from top to bottom without errors. On the train
-    set the risk lies between 16.5 and 83.5, and no patient gets an
-    undefined (NaN) risk.
-    Example: train patient 0 is healthy, but has oldpeak = 2.3 and age = 63
-    (both fully "high"), so the system gives risk 58.2 and predicts disease.
-    This shows the kind of misclassification to discuss in the evaluation.
-
-================================================================================
-Date:    2026-11-11
-Author:  Seher Mehlen
+- When the system decides (low or high, about half of the patients), it is
+  right 80 % of the time and finds 84 % of the ill patients.
+- As a yes/no answer:
+    moderate counted as healthy: accuracy 0.72, sensitivity 0.51,
+                                 specificity 0.90
+    moderate counted as ill:     accuracy 0.58, sensitivity 0.90,
+                                 specificity 0.29
+- The doctor's example patient (DTS -4.5, 88 % of target heart rate) gets
+  risk 50, moderate, which is what the doctor expected.
+- For comparison: Bahani et al. (2021) report 83.2 % accuracy with a fuzzy
+  system learned from the same data. Our system reaches 80 % on the patients
+  it decides, without learning anything from the data.
 
 
-5. CHANGES I MADE - RULE PROPOSAL (rule_proposal.ipynb)
--------------------------------------------------------
-I built and tested a new rule base in a separate notebook,
-rule_proposal.ipynb. It reuses the lab's building blocks and the same
-percentile-based input sets as section 7 of main.ipynb. All design decisions
-(which rules to keep, the threshold) were made on the train set only. The
-test set was used only to check the finished systems.
+6. WHAT WE LEARNED
+------------------
+- Mamdani combines rules with the same conclusion by taking the maximum, not
+  the sum. A rule therefore cannot add risk on top of another rule. This is
+  why cholesterol and blood pressure only act together with the Duke score.
+- In this data, cholesterol and blood pressure separate ill and healthy
+  patients only weakly. Every patient was already sent for an angiography
+  because of symptoms, and in such a group the exercise test says more than
+  long-term risk factors.
+- The rules matter more than the exact placement of the fuzzy sets: in our
+  data-driven study, two very different set definitions gave almost the same
+  result.
+- The same maximum heart rate means more in a younger patient. The
+  age-adjusted heart rate (hr_pct) handles this.
 
-5.1 Which inputs carry information
-    Method: For every input I put each train patient into the fuzzy set it
-            belongs to most, and computed the disease rate per set and per
-            pair of sets.
-    Findings (train, overall disease rate 0.46):
 
-        input      low-risk side        high-risk side
-        oldpeak    low:   0.27          high: 0.69
-        thalach    high:  0.28          low:  0.71
-        age        low:   0.32          high: 0.60
-        trestbps   0.42 - 0.52 across all sets
-        chol       0.41 - 0.53 across all sets
-        exang      no:    0.33          yes:  0.74
-        cp         2/3:   ~0.22         4 (asymptomatic): 0.71
+7. LIMITATIONS
+--------------
+- No exercise time in the data, so the Duke score is an estimate.
+- Angina is only yes/no. All patients finished the test (the doctor), so we
+  use an angina index of 0 or 1.
+- According to the doctor, beta-blockers are stopped before an exercise test.
+  The data has no medication information, so we cannot check this.
+- Rules 8 and 9 move 75 low-DTS patients to moderate, but only 27 % of them
+  are ill. This fits the weak cholesterol signal in this patient group.
+- Only 10 patients in the middle group have a downsloping ST segment, so
+  rule 5 rests on medical knowledge rather than on this data.
+- The test split is small (59 patients), so a difference of a few patients
+  is noise.
 
-    - oldpeak and thalach remain the strongest fuzzy inputs.
-    - trestbps and chol separate the classes only weakly, so I left them
-      out (checked in more detail in 5.8).
-    - exang and cp are strong and cheap clinical signals, so I added them
-      as crisp inputs (membership is 0 or 1). This lets categorical features
-      take part in the same Mamdani rules.
-    - A low thalach is more alarming in middle-aged patients (0.83) than in
-      older ones (0.64), because the maximum heart rate falls naturally with
-      age.
 
-5.2 First proposal - 15 rules
-    Change: Kept the 9-rule oldpeak x thalach core grid and replaced the
-            old age/chol rules with six supporting rules:
-              IF exang is yes THEN risk is high
-              IF cp is asymptomatic THEN risk is high
-              IF cp is non_anginal_or_atypical THEN risk is low
-              IF thalach is low AND age is low THEN risk is high
-              IF thalach is low AND age is medium THEN risk is high
-              IF age is low THEN risk is low
-            The lab's Rule class has no NOT, so "thalach low AND age not
-            old" is written as two rules.
-    Result (train, threshold 50): accuracy 0.714, sensitivity 0.627,
-            specificity 0.789 (old 12-rule system: 0.702 / 0.645 / 0.750).
+8. FILES
+--------
+final_system.ipynb      The final system and its results (main result).
+rule_proposal.ipynb     Our earlier data-driven study.
+data_preparation.ipynb  Loading and cleaning the data.
+data/heart_clean.csv    The cleaned data with the train/test split.
+main.ipynb              The course lab example and early experiments.
+Rule_coverage.py        Tool that checks which input combinations the rules
+                        cover.
+references.txt          All references.
 
-5.3 Ablation - removing one rule at a time (train)
-    Method: I removed each supporting rule in turn and measured the change
-            in the train scores.
 
-        dropped rule                               d_acc   d_sens  d_spec
-        exang is yes -> high                       0.000   0.000   0.000
-        cp is asymptomatic -> high                +0.004  -0.091  +0.086
-        cp is non_anginal_or_atypical -> low      -0.013  +0.127  -0.133
-        thalach low AND age low -> high            0.000   0.000   0.000
-        thalach low AND age medium -> high        -0.004  -0.009   0.000
-        age is low -> low                         +0.021  +0.109  -0.055
-
-    I removed three rules, for two different reasons:
-
-    a) "IF age is low THEN risk is low" made the system worse.
-       Removing it raised train accuracy by 0.021 and sensitivity by 0.109,
-       so 12 more diseased patients were found. Young patients have a disease
-       rate of 0.32, which is lower than average but far from safe. The rule
-       pulled these patients towards "healthy" too strongly, and some of
-       them were missed.
-
-    b) "IF exang is yes THEN risk is high" and
-       "IF thalach is low AND age is low THEN risk is high" changed nothing.
-       This is the most important finding of this step, and it comes from
-       how Mamdani inference works. Each rule clips its output set at its
-       firing strength, and the clipped sets are combined with MAX, not
-       added up. Two rules with the same conclusion therefore do not
-       reinforce each other: only the strongest one counts. The patients
-       with exang = yes almost always already fire another "high" rule at
-       full strength (cp asymptomatic, or a "high" cell of the core grid),
-       so the extra rule adds nothing to the output. The same holds for
-       young patients with a low thalach, who already fire another "high"
-       rule at the same strength.
-       Lesson: an input that looks strong on its own in the data (exang,
-       disease rate 0.74) can still be redundant in a rule base, because
-       its information is already covered by other rules with the same
-       conclusion. A rule only helps if it changes the output for patients
-       that no other rule already handles.
-
-5.4 Simplified system - 12 rules
-    Change: The final rule base is the 9-rule core grid plus:
-              IF cp is asymptomatic THEN risk is high
-              IF cp is non_anginal_or_atypical THEN risk is low
-              IF thalach is low AND age is medium THEN risk is high
-    Result (train, threshold 50): accuracy 0.735, sensitivity 0.727,
-            specificity 0.742. Better than both earlier systems on train,
-            with fewer rules.
-
-5.5 Choosing the threshold (train)
-    Method: I tried every threshold from 40 to 60 and picked the one with
-            the highest Youden's J = sensitivity + specificity - 1.
-    Reason: J weighs finding sick patients and clearing healthy ones
-            equally and does not depend on the class balance the way
-            accuracy does.
-    Result: threshold 47 (train accuracy 0.765, sensitivity 0.873,
-            specificity 0.672).
-    Observation: The scores change a lot between 45 and 50, because many
-            patients fire both a "low" and a "high" rule and their centroid
-            ends up close to 50.
-
-5.6 Test set results
-
-        system                      accuracy  sensitivity  specificity  missed  false alarms
-        old (12 rules), t=50          0.695      0.704        0.688        8        10
-        proposal (15 rules), t=50     0.763      0.704        0.812        8         6
-        simplified (12 rules), t=47   0.729      0.852        0.625        4        12
-
-    - The simplified system misses half as many diseased patients (4
-      instead of 8), at the cost of 6 more false alarms.
-    - The 15-rule proposal has a higher test accuracy, but I kept the
-      simplified system because it was chosen on train. Switching back
-      because of the test score would mean tuning on the test set.
-    - For a screening tool a missed patient is worse than a false alarm, so
-      I consider the higher sensitivity the better trade-off.
-    - The test set has only 59 patients, so a difference of 4 patients is
-      small and should not be over-interpreted.
-
-5.7 Summary - why these 12 rules
-    Kept:
-    - Core grid (rules 1-9): oldpeak and thalach separate the classes best
-      on the train set (disease rate 0.27 -> 0.69 and 0.28 -> 0.71).
-      Together the 9 rules cover every patient, so the system always gives
-      an answer.
-    - Rule 10 (cp is asymptomatic -> high): 71% of this group is diseased.
-      Removing it lowered sensitivity by 0.091, so it helps find diseased
-      patients.
-    - Rule 11 (cp is non_anginal_or_atypical -> low): only ~22% of this
-      group is diseased. Removing it lowered specificity by 0.133, so it is
-      the most important rule for clearing healthy patients.
-    - Rule 12 (thalach is low AND age is medium -> high): 83% of
-      middle-aged patients with a low max heart rate are diseased. In older
-      patients the rate is lower (0.64), because the max heart rate falls
-      naturally with age.
-    Left out:
-    - trestbps and chol: they separate the classes only weakly (disease
-      rate 0.41-0.53 in every set). chol is not significant on its own and
-      a chol rule did not improve the system (see 5.8). trestbps is
-      borderline significant (p = 0.048) but weaker than age (r = 0.17).
-    - age is low -> low: it made the system worse. Removing it found 12 more
-      diseased patients.
-    - exang is yes -> high and thalach is low AND age is low -> high: they
-      had no effect. Mamdani inference does not add up rules with the same
-      conclusion but combines them with MAX, and these patients already
-      fired another "high" rule at the same strength.
-    In short: I kept the rules that separate the classes in the data and
-    have a measurable effect in the ablation, and removed the rules that had
-    no effect or made the system worse. The result is a system with fewer
-    rules that performs better on the train set.
-
-5.8 Checking chol - why it is not in the rule base
-    Cholesterol is a known risk factor, so I checked in more detail whether
-    leaving it out was right (train set only).
-
-    a) chol on its own
-       - Median 240 (healthy) vs 249 (diseased). Mann-Whitney p = 0.21,
-         correlation with disease r = +0.05. For comparison, thalach and
-         oldpeak have r of about 0.41 and p < 0.0001.
-       - Disease rate per chol quartile: 0.44, 0.42, 0.43 and 0.57. There is
-         only a signal in the top quartile (above 278 mg/dl).
-       - Adding chol to the other inputs does not help. Logistic regression
-         with 5-fold cross-validation: oldpeak + thalach + age + cp = 0.769,
-         with chol added = 0.756.
-       - Sex partly hides the effect: women have higher chol but less
-         disease. Within each sex, diseased patients have about 10-13 mg/dl
-         higher chol (men p = 0.097).
-       - Every patient in this dataset was already referred for
-         angiography because of symptoms. Cholesterol drives heart disease
-         over many years, but it does little to separate sick from healthy
-         patients within a group that is already suspected.
-
-    b) Testing a chol rule
-       I added a "very_high" set for chol (0 below the 75th percentile,
-       278 mg/dl, rising to 1 at the 90th percentile, 310 mg/dl) and tested
-       three extra rules on top of the simplified system. The threshold was
-       chosen again for each variant with Youden's J.
-
-        variant                       threshold  acc    sens   spec   J
-        simplified (12 rules)            47      0.765  0.873  0.672  0.545
-        + chol is high -> high           51      0.739  0.745  0.734  0.480
-        + chol is very_high -> high      51      0.735  0.727  0.742  0.469
-        + chol is very_high -> medium    48      0.765  0.855  0.688  0.542
-
-       None of the variants improved the system, so I did not evaluate them
-       on the test set.
-
-    Why the chol rule does not work: even among patients with a very high
-    chol only 57% are diseased. A "high" rule fires at full strength for the
-    healthy patients in that group too, so it creates more false alarms than
-    it finds new diseased patients. The "medium" version is too weak to
-    change anything and only adds a rule without benefit. A rule only helps
-    when the group it fires on is clearly one-sided, like cp asymptomatic
-    (71% diseased) or a low thalach in middle age (83% diseased).
-    Decision: I kept the 12-rule simplified system without chol.
-
-5.9 Glossary - dataset abbreviations (UCI Heart Disease, Cleveland)
+9. GLOSSARY
+-----------
+Dataset columns we use (UCI documentation):
     age       Age in years.
-    sex       Sex: 1 = male, 0 = female.
-    cp        Chest pain type:
-                1 = typical angina (classic heart pain: comes with effort,
-                    goes away with rest)
-                2 = atypical angina (partly like heart pain)
-                3 = non-anginal pain (e.g. muscle or stomach)
-                4 = asymptomatic (no chest pain complaint)
-    trestbps  Resting blood pressure on admission to hospital (mm Hg).
+    sex       1 = male, 0 = female.
+    cp        Chest pain type: 1 typical angina, 2 atypical angina,
+              3 non-anginal pain, 4 no chest pain.
+    trestbps  Resting blood pressure (mm Hg).
     chol      Serum cholesterol (mg/dl).
-    thalach   Maximum heart rate achieved during the exercise test (bpm).
-              A low value is the risky case.
-    exang     Exercise-induced angina: 1 = yes, 0 = no.
-    oldpeak   ST depression on the ECG induced by exercise relative to rest
-              (mm). A high value is the risky case.
-    num       Diagnosis of heart disease (angiographic disease status):
-              0 = < 50% diameter narrowing, > 0 = > 50% narrowing in at
-              least one major vessel. The UCI documentation only defines
-              0 and 1; the data contains 1-4, which are usually read as
-              increasing severity.
-    disease   Target added in data preparation: 1 if num > 0, else 0.
-    split     Train/test label added in data preparation (80/20, seed 42).
+    thalach   Maximum heart rate during the exercise test (bpm).
+    exang     Chest pain (angina) caused by the exercise: 1 yes, 0 no.
+    oldpeak   How far the ST segment of the ECG drops during exercise (mm).
+              A larger drop is a warning sign.
+    slope     Shape of the ST segment at peak exercise: 1 upsloping (usually
+              harmless), 2 flat, 3 downsloping (strong warning sign).
+    num       Diagnosis from angiography: 0 = less than 50 % narrowing,
+              > 0 = more than 50 % narrowing in at least one major vessel.
 
-    Source: column names and code values come from the UCI dataset
-    documentation (fetch_ucirepo(id=45), variable_info). The plain-language
-    explanations (e.g. "comes with effort", "a low value is the risky case")
-    and the unit of oldpeak (mm) are my own additions.
+Columns we added:
+    disease   1 if num > 0, else 0.
+    split     train / test (80/20, seed 42).
+    dts       Duke Treadmill Score, 7 - 5 x oldpeak - 4 x exang.
+    hr_pct    thalach / (220 - age).
 
-
-================================================================================
-Date:    2026-11-16
-Author:  Seher Mehlen
-
-
-6. CHANGES I MADE - ALIGNING THE WORK WITH THE PROJECT PROPOSAL
----------------------------------------------------------------
-
-6.1 Synchronising with the group
-    Change: Pulled Alex's latest work (medical-threshold fuzzy sets in
-            main.ipynb, Rule_coverage.py) and pushed rule_proposal.ipynb.
-            My earlier section 7 of main.ipynb was dropped from main.ipynb.
-    Reason: Its content is fully covered, and extended, by
-            rule_proposal.ipynb, and main.ipynb now holds Alex's version.
-
-6.2 Comparing Alex's fuzzy sets with mine
-    Method: I ran my 12 rules with both set definitions on the same
-            train/test split, and also Alex's own 2-rule system. The
-            threshold was chosen on train with Youden's J.
-
-        system                          t    train acc/sens/spec   test acc/sens/spec
-        my sets + my 12 rules          47    .765 / .873 / .672    .729 / .852 / .625
-        Alex's sets + my 12 rules      41    .756 / .809 / .711    .763 / .889 / .656
-        Alex's 2 rules (CVD 0-4)      1.5    .622 / .209 / .977    .712 / .407 / .969
-
-    Findings:
-    - With the same rules, both set definitions perform almost equally
-      (2 test patients difference out of 59). The rule base drives the
-      performance more than the exact placement of the sets.
-    - Alex's 2-rule system fires no rule for 210 of 238 train patients, so
-      most of them get risk 0. It needs a full rule base.
-
-6.3 Re-reading the project proposal - change of direction
-    The proposal promises a purely knowledge-based Mamdani system:
-    membership functions from clinical guideline thresholds (ACC/AHA) and
-    rules from published research, not learned from data. The dataset is
-    used only for evaluation (accuracy, sensitivity, specificity, F1), and
-    the result is compared with Bahani et al. (83.2% on the same data).
-    My percentile-based sets and my ablation-selected rules are derived
-    from the data, so they do not match this promise.
-    Decision:
-    - V1 (main result): guideline-based sets and literature-based rules,
-      evaluated on all 297 patients.
-    - V2 (extra analysis): error analysis on V1. Rule changes are designed
-      on the train set, reported on the test set, and every change must
-      also have a clinical reason.
-    What I keep from my earlier work: the data preparation, the evaluation
-    code, cp and exang as crisp inputs, the ablation method and the MAX
-    finding (used in V2), and the chol analysis (used in the discussion).
-
-6.4 Clinical knowledge - Duke Treadmill Score and heart-rate target
-    Source: a medical doctor's input, based on the Duke Treadmill Score
-    (Mark et al., 1987/1991) and the ACC/AHA exercise testing guideline.
-    - DTS = exercise time (min) - 5 x ST depression (mm) - 4 x angina index.
-      Score >= +5 is low risk, -10 to +4 intermediate, <= -11 high.
-      Our dataset has no exercise time, and exang has no "test stopped"
-      level, so the score cannot be computed exactly. I use its logic in
-      the rules instead.
-    - oldpeak: < 1 mm normal, >= 1 mm positive/suspicious, >= 2 mm high
-      ischaemic risk.
-    - thalach: the test is diagnostic only if the patient reaches at least
-      85% of the age-predicted maximum heart rate, (220 - age) x 0.85. Not
-      reaching it (chronotropic incompetence) is a risk sign on its own.
-    Check on the data (all 297 patients, disease rate):
-
-        oldpeak \ heart rate   below 85%   reached 85%
-        < 1 mm                   0.46         0.25
-        1 - 2 mm                 0.74         0.39
-        >= 2 mm                  0.91         0.77
-
-    - The guideline thresholds separate the classes clearly
-      (oldpeak 0.30 / 0.53 / 0.86; heart rate below 85%: 0.72 vs 0.35).
-    - The 85% condition works in one direction only. A low oldpeak is
-      reassuring only if the target heart rate was reached. A high oldpeak
-      is a risk sign either way, and is worst when it appears below the
-      target (0.91, ischaemia at low workload).
-    - This explains my earlier finding that a low thalach is more alarming
-      in middle-aged patients: the expected maximum heart rate falls with
-      age (220 - age). Using the age-adjusted heart rate makes rule 12
-      ("thalach low AND age medium -> high") unnecessary.
-
-6.5 Framingham risk score
-    The Framingham score (Wilson 1998, D'Agostino 2008) predicts 10-year
-    cardiovascular risk in the general population from age, sex, total
-    cholesterol, HDL, systolic blood pressure, smoking and diabetes.
-    Guideline thresholds: cholesterol < 200 / 200-239 / >= 240 mg/dl
-    (ATP III); blood pressure < 120 / 120-129 / 130-139 / >= 140 mm Hg
-    (ACC/AHA 2017). Alex's sets follow these thresholds.
-    Our data has no HDL or smoking, so the score cannot be computed.
-    In our data these factors separate the classes only weakly
-    (chol >= 240: 0.51 vs about 0.41; BP >= 140: 0.54 vs about 0.41;
-    fbs: no difference).
-    Reason: Framingham predicts future disease in people without symptoms,
-    while every patient in this dataset was already referred for
-    angiography and the label describes current narrowing of the vessels.
-    The exercise test (DTS) answers that question directly. This explains
-    my chol finding in 5.8.
-
-6.6 What changes in my earlier work and why
-    - Percentile-based sets -> guideline thresholds: the proposal promises
-      knowledge-based sets.
-    - thalach -> age-adjusted heart rate (thalach / (220 - age)), adequate
-      or inadequate around 85%: guideline target for a diagnostic test.
-    - 3 x 3 core grid -> oldpeak (3 sets) x heart-rate adequacy (2 sets).
-    - Rule 12 removed: replaced by the age-adjusted heart rate.
-    - "cp is asymptomatic -> high" under review: guidelines rate typical
-      angina as the highest risk, but in this dataset asymptomatic patients
-      have the highest disease rate (0.73 vs 0.30). To be decided with the
-      doctor.
-    - New candidate rules: "oldpeak suspicious AND exang yes -> high"
-      (angina part of DTS), and a cholesterol + blood pressure rule as in
-      the proposal.
+The plain-language explanations and the unit of oldpeak (mm) are our own
+additions to the UCI documentation.
