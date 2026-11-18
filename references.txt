@@ -1,0 +1,151 @@
+REFERENCES - ACIT4620 Fuzzy Heart Disease Diagnosis
+================================================================================
+All sources used in the project, grouped by topic. "Used in" shows where each
+source is applied in the repository.
+
+
+1. DATASET
+----------
+[1] A. Janosi, W. Steinbrunn, M. Pfisterer, R. Detrano, "Heart Disease,"
+     UCI Machine Learning Repository, 1989. https://doi.org/10.24432/C52P4X
+     Used in: data_preparation.ipynb (loaded with the ucimlrepo package, id=45).
+
+
+2. FUZZY LOGIC
+--------------
+[2] E. H. Mamdani, S. Assilian, "An experiment in linguistic synthesis with
+     a fuzzy logic controller," International Journal of Man-Machine Studies,
+     vol. 7, no. 1, pp. 1-13, 1975.
+     Used in: Mamdani inference (min for AND, max aggregation, centroid) in
+     final_system.ipynb and rule_proposal.ipynb, section 1.
+[3] ACIT4620 course lab example (membership functions, LinguisticVariable,
+     Rule, MamdaniSystem).
+     Used in: section 1 (building blocks) of final_system.ipynb and
+     rule_proposal.ipynb.
+
+
+3. CLINICAL KNOWLEDGE BEHIND THE INPUTS AND RULES
+-------------------------------------------------
+[4] D. B. Mark, M. A. Hlatky, F. E. Harrell Jr, K. L. Lee, R. M. Califf,
+     D. B. Pryor, "Exercise treadmill score for predicting prognosis in
+     coronary artery disease," Annals of Internal Medicine, vol. 106, no. 6,
+     pp. 793-800, 1987.
+[5] D. B. Mark et al., "Prognostic value of a treadmill exercise score in
+     outpatients with suspected coronary artery disease," New England Journal
+     of Medicine, vol. 325, no. 12, pp. 849-853, 1991.
+     Used in ([4], [5]): Duke Treadmill Score, DTS = exercise time - 5 x ST
+     depression - 4 x angina index; categories >= +5 low, -10..+4 moderate,
+     <= -11 high (final_system.ipynb, input dts in section 3, rules 1-10 in section 5).
+[6] R. J. Gibbons et al., "ACC/AHA 2002 guideline update for exercise
+     testing," Circulation, vol. 106, no. 14, pp. 1883-1892, 2002.
+     Used in: 85 % of the age-predicted maximum heart rate as the target for
+     a diagnostic test (final_system.ipynb, input hr_pct, section 3).
+[7] S. M. Fox, J. P. Naughton, W. L. Haskell, "Physical activity and the
+     prevention of coronary heart disease," Annals of Clinical Research,
+     vol. 3, pp. 404-432, 1971.
+     Used in: age-predicted maximum heart rate = 220 - age
+     (final_system.ipynb, input hr_pct, sections 2 and 3).
+[8] M. S. Lauer, P. M. Okin, M. G. Larson, J. C. Evans, D. Levy, "Impaired
+     heart rate response to graded exercise: prognostic implications of
+     chronotropic incompetence in a population-based sample," Circulation,
+     vol. 93, no. 8, pp. 1520-1526, 1996.
+[9] M. S. Lauer et al., "Impaired chronotropic response to exercise stress
+     testing as a predictor of mortality," JAMA, vol. 281, no. 6,
+     pp. 524-529, 1999.
+     Used in ([8], [9]): not reaching the target heart rate is a risk sign on
+     its own (final_system.ipynb, rules 4 and 7, section 5).
+[10] Expert Panel on Detection, Evaluation, and Treatment of High Blood
+     Cholesterol in Adults, "Executive summary of the Third Report of the
+     National Cholesterol Education Program (NCEP) Adult Treatment Panel III,"
+     JAMA, vol. 285, no. 19, pp. 2486-2497, 2001.
+     Used in: cholesterol categories desirable < 200, borderline 200-239,
+     high >= 240 mg/dl (final_system.ipynb, input chol in section 3,
+     rules 8 and 10 in section 5).
+[11] P. K. Whelton et al., "2017 ACC/AHA/AAPA/ABC/ACPM/AGS/APhA/ASH/ASPC/NMA/
+     PCNA guideline for the prevention, detection, evaluation, and management
+     of high blood pressure in adults," Hypertension, vol. 71, no. 6,
+     pp. e13-e115, 2018.
+     Used in: blood pressure categories normal < 120, elevated 120-129,
+     stage 1 130-139, stage 2 >= 140 mm Hg (final_system.ipynb, input
+     trestbps in section 3, rules 9 and 10 in section 5).
+[12] P. W. F. Wilson, R. B. D'Agostino, D. Levy, A. M. Belanger,
+     H. Silbershatz, W. B. Kannel, "Prediction of coronary heart disease using
+     risk factor categories," Circulation, vol. 97, no. 18, pp. 1837-1847,
+     1998.
+[13] R. B. D'Agostino Sr et al., "General cardiovascular risk profile for use
+     in primary care: the Framingham Heart Study," Circulation, vol. 117,
+     no. 6, pp. 743-753, 2008.
+     Used in ([12], [13]): Framingham risk factors (cholesterol, blood pressure,
+     age, sex) as background for rules 8-10 (final_system.ipynb, section 5)
+     and for the clinical check of the rules (rule_proposal.ipynb, section 11).
+[14] G. A. Diamond, J. S. Forrester, "Analysis of probability as an aid in
+     the clinical diagnosis of coronary-artery disease," New England Journal
+     of Medicine, vol. 300, no. 24, pp. 1350-1358, 1979.
+[15] J. Knuuti et al., "2019 ESC Guidelines for the diagnosis and management
+     of chronic coronary syndromes," European Heart Journal, vol. 41, no. 3,
+     pp. 407-477, 2020.
+     Used in ([14], [15]): pre-test probability by chest pain type; the clinical
+     check of the cp rules (rule_proposal.ipynb, section 11).
+[16] Medical doctor, personal communication, 2026-11-16.
+     Used in: the DTS as the core of the rules, the crisp 85 % target, the
+     one-directional 85 % rule, the role of the ST slope, cholesterol and blood
+     pressure as risk raisers, leaving out chest pain type and sex, and the
+     beta-blocker limitation (final_system.ipynb, sections 3, 5 and 10).
+
+
+4. MEASUREMENT UNCERTAINTY (WIDTH OF THE FUZZY TRANSITIONS)
+-----------------------------------------------------------
+[17] National Cholesterol Education Program Laboratory Standardization Panel,
+     "Current status of blood cholesterol measurement in clinical laboratories
+     in the United States," Clinical Chemistry, vol. 34, no. 1, pp. 193-201,
+     1988.
+[18] Centers for Disease Control and Prevention, "Total cholesterol
+     certification protocol for manufacturers," Cholesterol Reference Method
+     Laboratory Network (CRMLN).
+     https://www.cdc.gov/labstandards/csp/pdf/crmln/TC_IDMS_CRMLN_Cert_Protocol-508.pdf
+     Used in ([17], [18]): NCEP goals of bias <= 3 % and CV <= 3 % give an
+     allowable total error of 8.9 % for a single cholesterol measurement,
+     about +-21 mg/dl at 240 mg/dl -> transition +-20 mg/dl
+     (final_system.ipynb, input chol, section 3).
+     Note: the NCEP goals are based on expert consensus.
+[19] ISO 81060-2:2018, "Non-invasive sphygmomanometers - Part 2: Clinical
+     investigation of intermittent automated measurement type," International
+     Organization for Standardization, 2018.
+[20] G. S. Stergiou et al., "A universal standard for the validation of blood
+     pressure measuring devices: Association for the Advancement of Medical
+     Instrumentation / European Society of Hypertension / International
+     Organization for Standardization (AAMI/ESH/ISO) Collaboration Statement,"
+     Hypertension, vol. 71, no. 3, pp. 368-374, 2018.
+     Used in ([19], [20]): a validated device must have a mean error within
+     +-5 mm Hg -> transition +-5 mm Hg (final_system.ipynb, input trestbps,
+     section 3).
+
+
+5. COMPARISON
+-------------
+[21] K. Bahani, M. Moujabbir, M. Ramdani, "An accurate fuzzy rule-based
+     classification systems for heart disease diagnosis," Scientific African,
+     vol. 14, p. e01019, 2021.
+     Used in: comparison, 83.2 % accuracy on the Cleveland data
+     (final_system.ipynb, section 9).
+
+
+6. METHODS
+----------
+[22] W. J. Youden, "Index for rating diagnostic tests," Cancer, vol. 3,
+     no. 1, pp. 32-35, 1950.
+     Used in: choosing the threshold on the train set in the data-driven study
+     (rule_proposal.ipynb, sections 8, 9 and 10).
+
+
+7. SOFTWARE AND TOOLS
+---------------------
+Python with numpy, pandas, matplotlib, scikit-learn (logistic regression in
+the cholesterol check, rule_proposal.ipynb, section 9) and ucimlrepo (dataset
+download). See requirements.txt.
+
+Use of generative AI: Claude (Anthropic), through Claude Code, was used as an
+assistant in parts of the work: writing and running notebook code, drafting
+and editing texts, and searching for sources. All design decisions were made
+by the group, the clinical input came from a medical doctor, and the group
+checked all results and texts.
