@@ -20,7 +20,7 @@ Main notebook: final_system.ipynb. All references: references.txt.
 --------------------------------
 - UCI Heart Disease, Cleveland: 303 patients. We dropped 6 patients with
   missing values (297 left).
-- Target: disease = 1 if num > 0 (137 ill, 160 healthy).
+- Target: disease = 1 if num > 0 (137 with heart disease, 160 without).
 - A fixed 80/20 train/test split (seed 42), so everyone works with the same
   patients. The final system learns nothing from the data, so we score it on
   all 297 patients. The split is used by the data-driven study and for
@@ -94,24 +94,25 @@ c) Doctor meeting
 4.4 Settings
     - Defuzzification: centroid. It is the standard Mamdani method and we
       chose it before looking at the results. Bisector gives almost the same
-      result. MOM decides for more patients but misses more ill ones.
+      result. MOM decides for more patients but misses more patients with
+      heart disease.
     - Age is not a separate input: it is already part of hr_pct.
 
 
 5. RESULTS (all 297 patients)
 -----------------------------
-    class       patients   ill
+    class       patients   with heart disease
     low            60      22 %
     moderate      151      36 %
     high           86      81 %
 
 - When the system decides (low or high, about half of the patients), it is
-  right 80 % of the time and finds 84 % of the ill patients.
+  right 80 % of the time and finds 84 % of the patients with heart disease.
 - As a yes/no answer:
-    moderate counted as healthy: accuracy 0.72, sensitivity 0.51,
-                                 specificity 0.90
-    moderate counted as ill:     accuracy 0.58, sensitivity 0.90,
-                                 specificity 0.29
+    moderate counted as no disease: accuracy 0.72, sensitivity 0.51,
+                                    specificity 0.90
+    moderate counted as disease:    accuracy 0.58, sensitivity 0.90,
+                                    specificity 0.29
 - The doctor's example patient (DTS -4.5, 88 % of target heart rate) gets
   risk 50, moderate, which is what the doctor expected.
 - For comparison: Bahani et al. (2021) report 83.2 % accuracy with a fuzzy
@@ -124,8 +125,8 @@ c) Doctor meeting
 - Mamdani combines rules with the same conclusion by taking the maximum, not
   the sum. A rule therefore cannot add risk on top of another rule. This is
   why cholesterol and blood pressure only act together with the Duke score.
-- In this data, cholesterol and blood pressure separate ill and healthy
-  patients only weakly. Every patient was already sent for an angiography
+- In this data, cholesterol and blood pressure separate patients with and
+  without heart disease only weakly. Every patient was already sent for an angiography
   because of symptoms, and in such a group the exercise test says more than
   long-term risk factors.
 - The rules matter more than the exact placement of the fuzzy sets: in our
@@ -143,7 +144,7 @@ c) Doctor meeting
 - According to the doctor, beta-blockers are stopped before an exercise test.
   The data has no medication information, so we cannot check this.
 - Rules 8 and 9 move 75 low-DTS patients to moderate, but only 27 % of them
-  are ill. This fits the weak cholesterol signal in this patient group.
+  have heart disease. This fits the weak cholesterol signal in this patient group.
 - Only 10 patients in the middle group have a downsloping ST segment, so
   rule 5 rests on medical knowledge rather than on this data.
 - The test split is small (59 patients), so a difference of a few patients
