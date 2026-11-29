@@ -32,7 +32,7 @@ import pandas as pd
 # ============================================================================
 # CONFIG
 # ============================================================================
-CSV_PATH = ".\\data\\heart_clean.csv"   # or your cleaned csv
+CSV_PATH = "data/heart_clean.csv"   # or your cleaned csv
 HAS_HEADER = True                      # raw UCI file has no header row
 CLEVELAND_COLS = [
     "age", "sex", "cp", "trestbps", "chol", "fbs", "restecg",
